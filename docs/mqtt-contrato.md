@@ -1,51 +1,87 @@
 # Contrato MQTT del Proyecto Aura (LightHub)
 
-Este documento describe los tópicos y payloads que usan el broker Mosquitto (`broker/`) y el sistema web (`web/`).
+Resumen del contrato MQTT AURA **v4.6** tal como lo usan el broker (`broker/`) y el sistema web (`web/`) de este repo.
 
-El cliente MQTT vive en el **Gateway Root** (repo externo `aura-firmware`). El Centralizador no habla MQTT: entrega sus tramas por ESP-MESH y el Root las publica.
+- Fuente: `docs/CONTRATO_MQTT.md` del repo público [aura-firmware](https://github.com/Universidad-Nacional-de-Rafaela/aura-firmware). La copia normativa está en el repo privado `aura-app`; ante una diferencia, manda esa.
+- El cliente MQTT vive en el **Gateway Root**. El Centralizador no habla MQTT: entrega sus tramas por ESP-MESH (`LOTE`) y el Root publica cada dato con el `hw_id` de la hoja que lo midió.
+- En este repo, el sistema web cumple el rol de **backend**: guarda cada dato y responde el `ack`.
 
 ## Identificador de nodo
 
-`hw_id = mac-<12 hex minúsculas>`, derivado de la MAC del nodo (`aura_hw_id_de_mac` en `components/aura_protocol/include/aura_util.h:105`).
+`hw_id = mac-<12 hex minúsculas>` (`aura_hw_id_de_mac` en `components/aura_protocol/include/aura_util.h:105`).
 
-## Tópicos
+## Árbol de tópicos
 
-| Dirección | Tópico | Quién publica | Quién consume | Payload |
+| Tópico | Publica | Consume | QoS | Retain |
 | :--- | :--- | :--- | :--- | :--- |
-| Nodo → web | `hw/<hw_id>/telemetria` | Root | Web | JSON con los valores de telemetría |
-| Nodo → web | `hw/<hw_id>/ack` | Root | Web | JSON con el resultado de un comando |
-| Web → nodo | `hw/<hw_id>/command` | Web | Root | JSON con el comando |
+| `hw/<hw_id>/data` | Root | Web | 1 | no |
+| `hw/<hw_id>/status` | Root (incluye LWT) | Web | 1 | **sí** |
+| `hw/<hw_id>/response` | Root | Web | 1 | no |
+| `hw/<hw_id>/alerts/<tipo>` | Root | Web | 1 | no |
+| `hw/<hw_id>/ack` | Web | Root | 1 | no |
+| `hw/<hw_id>/command` | Web | Root | 1 | no |
 
-`hw/<hw_id>/alerts/<tipo>` existe en el contrato AURA (`aura_util.h:161`), pero no lo usa el broker todavía.
-
-> **Pendiente de confirmar:** `hw/<hw_id>/telemetria` no está fijado en este repo. Hay que validarlo contra el contrato de `aura-firmware` antes de desplegar.
+El Root solo consume `ack` y `command` (`aura_parsear_topico`, `aura_util.h:119-151`).
 
 ## Payloads
 
-### Telemetría (`hw/<hw_id>/telemetria`)
-
-Objeto JSON plano. Las claves coinciden con los campos de `ui_nodo_t` (`components/ui/include/ui_bridge.h:17-49`). Las claves son opcionales.
+### `data` (Root → web)
 
 ```json
-{"temp": 22.5, "hum": 48, "co2": 610, "luz_ventana": 320, "luz_aula": 410, "presencia": true}
+{"values": {"temp": 22.5, "hum": 48}, "ingest_id": "3f1c…", "ts": "2026-11-30T19:45:00Z", "adaptador": "mac-aabbccddeeff"}
 ```
 
-### Comando (`hw/<hw_id>/command`)
+- `values` e `ingest_id` son obligatorios. `ts` se omite si la hoja no tiene hora válida.
+- Si `values` no es un objeto, el backend responde `rechazado`.
 
-El web publica el objeto `payload` que recibe en `POST /api/nodos/{hw_id}/command`, tal cual.
+### `ack` (web → Root)
+
+Se publica **después** de guardar la muestra:
 
 ```json
-{"accion": "rele", "id": 2, "estado": true}
+{"ingest_id": "3f1c…", "resultado": "persistido"}
 ```
 
-### ACK (`hw/<hw_id>/ack`)
+`resultado` puede ser `persistido`, `duplicado`, `cuarentena`, `descartado` o `rechazado` (`aura_ack_confirma`, `aura_util.h:154`). `motivo` solo se incluye con `rechazado`. Sin ack, la hoja reintenta la muestra.
 
-Lo publica el Root como respuesta a un comando. El web lo guarda como `ultimo_ack` del nodo.
+La web usa `persistido` (muestra nueva), `duplicado` (`ingest_id` ya guardado) y `rechazado`.
+
+### `status` (Root → web, retenido)
+
+```json
+{"status": "online", "details": {"rol": "raiz", "nodos_en_mesh": 4}}
+```
+
+Los motivos de `offline` son `sin_tramas` y `fuera_de_la_malla`. El LWT del Root es `{"status": "offline"}` en su propio `hw/<hw_id>/status`.
+
+### `command` (web → Root)
+
+```json
+{"command": "set_config", "params": {"aula": "a101"}, "command_id": "7b0e…"}
+```
+
+El Root resuelve `ota` y `autorizar_concentrador`. El resto lo reenvía a la hoja, con un máximo de 180 B.
+
+### `response` (Root → web)
+
+```json
+{"status": "aplicado", "details": {"command_id": "7b0e…"}}
+```
+
+`status` puede ser `transmitido`, `recibido`, `aplicado` o `rechazado`. Solo `aplicado` confirma la ejecución. `details.motivo` explica un rechazo (`comando_muy_grande`, `nodo_no_alcanzable`, `sin_resultado_del_nodo`, …).
+
+### `alerts/<tipo>` (Root → web)
+
+```json
+{"severity": "warning", "message": "…", "details": {"campo": "co2", "motivo": "fuera_de_rango"}, "ts": "…"}
+```
+
+`<tipo>` cumple `[a-z_]{1,24}` (`aura_alerta_tipo_valido`, `aura_util.h:162`).
 
 ## Seguridad
 
-- Mosquitto no admite conexiones anónimas (`broker/config/mosquitto.conf`).
-- Cada cliente tiene su usuario y una ACL (`broker/config/acl`):
-  - `gateway` (Root): escribe telemetría y ack, lee comandos.
-  - `web`: lee telemetría y ack, escribe comandos.
-- Las contraseñas se guardan en `broker/config/passwd`, ignorado por Git.
+- Sin conexiones anónimas. Un usuario por cliente con ACL (`broker/config/acl`):
+  - `raiz` publica `data`, `status`, `response` y `alerts/+`; lee `command` y `ack`.
+  - `web` hace lo inverso.
+- Sin TLS: solo apto para la red del laboratorio.
+- Las contraseñas están en `broker/config/passwd`, ignorado por Git.

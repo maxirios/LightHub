@@ -26,6 +26,8 @@ tmp/
 # Broker y web: secretos y artefactos locales
 broker/config/passwd
 web/.env
+web/*.db
+web/*.db-journal
 web/.venv/
 __pycache__/
 .pytest_cache/

@@ -5,28 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aura · Nodos</title>
   <style>
-    :root { --fondo: #f6f7f9; --texto: #1d2330; --borde: #d8dce3; --acento: #2563eb; --ok: #16a34a; }
+    :root { --fondo: #f6f7f9; --texto: #1d2330; --borde: #d8dce3; --acento: #2563eb; --ok: #15803d; --mal: #b91c1c; --aviso: #a16207; }
     @media (prefers-color-scheme: dark) {
-      :root { --fondo: #12151b; --texto: #e6e9ef; --borde: #2a303c; --acento: #60a5fa; --ok: #4ade80; }
+      :root { --fondo: #12151b; --texto: #e6e9ef; --borde: #2a303c; --acento: #60a5fa; --ok: #4ade80; --mal: #f87171; --aviso: #facc15; }
     }
     body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
-    h1 { font-size: 1.3rem; margin: 0 0 4px; }
-    #estado-ws { font-size: .85rem; opacity: .7; margin-bottom: 12px; }
+    header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+    h1 { font-size: 1.3rem; margin: 0; }
+    #estado-ws { font-size: .85rem; opacity: .7; }
+    label.token { display: flex; gap: 6px; align-items: center; font-size: .85rem; margin-left: auto; }
+    input, textarea { font: inherit; font-size: .85rem; color: inherit; background: transparent; border: 1px solid var(--borde); border-radius: 6px; padding: 6px; box-sizing: border-box; }
+    textarea { width: 100%; font-family: ui-monospace, monospace; }
     .nodos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-    .nodo { border: 1px solid var(--borde); border-radius: 10px; padding: 12px; }
-    .nodo h2 { font-size: 1rem; margin: 0 0 8px; font-family: ui-monospace, monospace; }
+    .nodo { border: 1px solid var(--borde); border-radius: 10px; padding: 12px; min-width: 0; }
+    .cabecera { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .nodo h2 { font-size: .95rem; margin: 0; font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+    .badge { font-size: .75rem; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+    .online { color: var(--ok); } .offline { color: var(--mal); } .desconocido { opacity: .6; }
     dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 8px; }
     dt { opacity: .7; }
-    dd { margin: 0; font-variant-numeric: tabular-nums; }
-    textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: .85rem; }
-    button { margin-top: 6px; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font-size: .95rem; }
-    .ack { font-size: .8rem; opacity: .75; word-break: break-all; margin-top: 6px; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .meta { font-size: .8rem; opacity: .75; margin: 4px 0; overflow-wrap: anywhere; }
+    .alerta { color: var(--aviso); }
+    form { margin-top: 8px; display: grid; gap: 6px; }
+    button { padding: 8px 14px; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font-size: .9rem; }
+    button:disabled { opacity: .6; }
     .vacio { opacity: .7; }
   </style>
 </head>
 <body>
-  <h1>Nodos Aura</h1>
-  <div id="estado-ws">Conectando…</div>
+  <header>
+    <h1>Nodos Aura</h1>
+    <span id="estado-ws">Conectando…</span>
+    <label class="token">Token <input id="token" type="password" autocomplete="off" size="14"></label>
+  </header>
   <div id="nodos" class="nodos"></div>
 
   <script src="app.js"></script>

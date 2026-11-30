@@ -1,72 +1,106 @@
 const contenedor = document.getElementById("nodos");
 const estadoWs = document.getElementById("estado-ws");
+const inputToken = document.getElementById("token");
 const nodos = new Map();
+
+// El token solo se recuerda en este navegador; si el almacenamiento falla, se pide de nuevo.
+try { inputToken.value = localStorage.getItem("aura-token") || ""; } catch {}
+inputToken.addEventListener("change", () => {
+  try { localStorage.setItem("aura-token", inputToken.value); } catch {}
+});
+
+function el(tag, clase, texto) {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+function hora(segundos) {
+  return segundos ? new Date(segundos * 1000).toLocaleTimeString() : "—";
+}
 
 function render() {
   contenedor.replaceChildren();
   if (nodos.size === 0) {
-    const p = document.createElement("p");
-    p.className = "vacio";
-    p.textContent = "Sin nodos todavía. Esperando telemetría por MQTT.";
-    contenedor.append(p);
+    contenedor.append(el("p", "vacio", "Sin nodos todavía. Esperando datos del Root por MQTT."));
     return;
   }
-  for (const id of [...nodos.keys()].sort()) {
-    contenedor.append(tarjeta(nodos.get(id)));
-  }
+  for (const id of [...nodos.keys()].sort()) contenedor.append(tarjeta(nodos.get(id)));
 }
 
 function tarjeta(nodo) {
-  const art = document.createElement("article");
-  art.className = "nodo";
+  const art = el("article", "nodo");
 
-  const h2 = document.createElement("h2");
-  h2.textContent = nodo.hw_id;
-  art.append(h2);
+  const cab = el("div", "cabecera");
+  const status = nodo.status || "desconocido";
+  const clase = status === "online" || status === "offline" ? status : "desconocido";
+  cab.append(el("h2", "", nodo.hw_id), el("span", "badge " + clase, status));
+  art.append(cab);
 
-  const dl = document.createElement("dl");
-  for (const [clave, valor] of Object.entries(nodo.valores || {})) {
-    const dt = document.createElement("dt");
-    dt.textContent = clave;
-    const dd = document.createElement("dd");
-    dd.textContent = String(valor);
-    dl.append(dt, dd);
-  }
+  const dl = el("dl");
+  const valores = Object.entries(nodo.valores || {});
+  if (valores.length === 0) dl.append(el("dt", "", "datos"), el("dd", "", "—"));
+  for (const [k, v] of valores) dl.append(el("dt", "", k), el("dd", "", typeof v === "object" ? JSON.stringify(v) : String(v)));
   art.append(dl);
 
-  const area = document.createElement("textarea");
-  area.rows = 3;
-  area.value = '{"accion": "rele", "id": 1, "estado": true}';
-  const boton = document.createElement("button");
-  boton.textContent = "Enviar comando";
-  boton.addEventListener("click", () => enviarComando(nodo.hw_id, area.value, boton));
-  art.append(area, boton);
+  art.append(el("div", "meta", `Medido: ${nodo.ts || "sin hora"} · Visto: ${hora(nodo.visto_en)}`));
 
-  if (nodo.ultimo_ack) {
-    const ack = document.createElement("div");
-    ack.className = "ack";
-    ack.textContent = "ACK: " + JSON.stringify(nodo.ultimo_ack);
-    art.append(ack);
+  const c = nodo.ultimo_comando;
+  if (c) {
+    const motivo = c.details && c.details.motivo ? ` (${c.details.motivo})` : "";
+    art.append(el("div", "meta", `Último comando: ${c.command} → ${c.estado}${motivo}`));
   }
+  const a = nodo.ultima_alerta;
+  if (a) {
+    const msg = (a.payload && a.payload.message) || "";
+    art.append(el("div", "meta alerta", `Alerta ${a.tipo}: ${msg} (${hora(a.recibido_en)})`));
+  }
+
+  art.append(formulario(nodo.hw_id));
   return art;
 }
 
-async function enviarComando(hwId, texto, boton) {
-  let payload;
-  try {
-    payload = JSON.parse(texto);
-  } catch {
-    alert("El comando no es JSON válido.");
-    return;
+function formulario(hwId) {
+  const form = el("form");
+  const command = el("input");
+  command.placeholder = "command (ej. set_config)";
+  command.required = true;
+  command.pattern = "[a-z0-9_]+";
+  const params = el("textarea");
+  params.rows = 2;
+  params.placeholder = '{"aula": "a101"}';
+  const boton = el("button", "", "Enviar comando");
+  boton.type = "submit";
+  form.append(command, params, boton);
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    enviarComando(hwId, command.value.trim(), params.value.trim(), boton);
+  });
+  return form;
+}
+
+async function enviarComando(hwId, command, textoParams, boton) {
+  let params = {};
+  if (textoParams) {
+    try {
+      params = JSON.parse(textoParams);
+    } catch {
+      alert("params no es JSON válido.");
+      return;
+    }
   }
   boton.disabled = true;
   try {
     const r = await fetch(`/api/nodos/${encodeURIComponent(hwId)}/command`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ payload }),
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + inputToken.value },
+      body: JSON.stringify({ command, params }),
     });
-    if (!r.ok) alert("Error al enviar: " + (await r.text()));
+    if (!r.ok) {
+      const cuerpo = await r.json().catch(() => ({}));
+      alert(`Error ${r.status}: ${cuerpo.detail ? JSON.stringify(cuerpo.detail) : "sin detalle"}`);
+    }
   } finally {
     boton.disabled = false;
   }

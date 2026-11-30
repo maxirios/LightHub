@@ -1,11 +1,19 @@
-# Gateway Root: publica telemetría y ack, recibe comandos.
-user gateway
-topic write hw/+/telemetria
-topic write hw/+/ack
-topic read hw/+/command
+# Contrato AURA v4.6 (docs/mqtt-contrato.md).
 
-# Sistema web: lee telemetría y ack, publica comandos.
-user web
-topic read hw/+/telemetria
+# Gateway Root: publica datos, estado, respuestas y alertas; lee comandos y acks.
+user raiz
+topic write hw/+/data
+topic write hw/+/status
+topic write hw/+/response
+topic write hw/+/alerts/+
+topic read hw/+/command
 topic read hw/+/ack
+
+# Sistema web (backend): lo inverso.
+user web
+topic read hw/+/data
+topic read hw/+/status
+topic read hw/+/response
+topic read hw/+/alerts/+
 topic write hw/+/command
+topic write hw/+/ack

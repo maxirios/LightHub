@@ -6,8 +6,17 @@ services:
     ports:
       - "1883:1883"
     volumes:
-      - ./config:/mosquitto/config:ro
+      # La config del repo se monta aparte y se copia al arrancar: Mosquitto 2 exige que
+      # passwd y acl sean 0600 y del usuario mosquitto, sin tocar los archivos del host.
+      - ./config:/aura-config:ro
       - mosquitto-data:/mosquitto/data
+    command:
+      - sh
+      - -c
+      - |
+        install -o mosquitto -g mosquitto -m 0600 /aura-config/acl /aura-config/passwd /mosquitto/config/ &&
+        install -m 0644 /aura-config/mosquitto.conf /mosquitto/config/ &&
+        exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
 
 volumes:
   mosquitto-data:
