@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aura · Nodos</title>
+  <style>
+    :root { --fondo: #f6f7f9; --texto: #1d2330; --borde: #d8dce3; --acento: #2563eb; --ok: #16a34a; }
+    @media (prefers-color-scheme: dark) {
+      :root { --fondo: #12151b; --texto: #e6e9ef; --borde: #2a303c; --acento: #60a5fa; --ok: #4ade80; }
+    }
+    body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+    h1 { font-size: 1.3rem; margin: 0 0 4px; }
+    #estado-ws { font-size: .85rem; opacity: .7; margin-bottom: 12px; }
+    .nodos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+    .nodo { border: 1px solid var(--borde); border-radius: 10px; padding: 12px; }
+    .nodo h2 { font-size: 1rem; margin: 0 0 8px; font-family: ui-monospace, monospace; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 8px; }
+    dt { opacity: .7; }
+    dd { margin: 0; font-variant-numeric: tabular-nums; }
+    textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: .85rem; }
+    button { margin-top: 6px; padding: 8px 14px; border: 0; border-radius: 6px; background: var(--acento); color: #fff; font-size: .95rem; }
+    .ack { font-size: .8rem; opacity: .75; word-break: break-all; margin-top: 6px; }
+    .vacio { opacity: .7; }
+  </style>
+</head>
+<body>
+  <h1>Nodos Aura</h1>
+  <div id="estado-ws">Conectando…</div>
+  <div id="nodos" class="nodos"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

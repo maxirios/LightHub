@@ -22,3 +22,10 @@ GUI/*.eez-project-ui-state
 GUI/*.eez-project.bak*
 GUI/tmp/
 tmp/
+
+# Broker y web: secretos y artefactos locales
+broker/config/passwd
+web/.env
+web/.venv/
+__pycache__/
+.pytest_cache/

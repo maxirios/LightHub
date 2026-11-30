@@ -1,0 +1,11 @@
+# Gateway Root: publica telemetría y ack, recibe comandos.
+user gateway
+topic write hw/+/telemetria
+topic write hw/+/ack
+topic read hw/+/command
+
+# Sistema web: lee telemetría y ack, publica comandos.
+user web
+topic read hw/+/telemetria
+topic read hw/+/ack
+topic write hw/+/command
